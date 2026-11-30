@@ -11,13 +11,16 @@ const rootElement: HTMLElement | null = document.getElementById("container");
 const root = rootElement ? createRoot(rootElement) : undefined;
 
 /* Render application after Office initializes */
-Office.onReady(() => {
+const renderApp = () => {
   root?.render(
     <FluentProvider theme={webLightTheme}>
       <App title={title} />
     </FluentProvider>
   );
-});
+};
+
+if (typeof Office !== "undefined") Office.onReady(renderApp);
+else renderApp();
 
 if ((module as any).hot) {
   (module as any).hot.accept("./components/App", () => {

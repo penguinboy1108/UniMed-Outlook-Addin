@@ -4,6 +4,7 @@ const path = require("node:path");
 const { test } = require("node:test");
 const vm = require("node:vm");
 const ts = require("typescript");
+const { load } = require("./helpers/load-ts.cjs");
 
 function compile(relativePath) {
   return ts.transpileModule(fs.readFileSync(path.join(__dirname, "..", relativePath), "utf8"), {
@@ -15,6 +16,7 @@ const templateExports = {};
 vm.runInNewContext(compile("src/taskpane/templates.ts"), { exports: templateExports });
 const { directDebitTemplate } = templateExports;
 const insertionCode = compile("src/taskpane/taskpane.ts");
+const content = load("src/domain/content.ts");
 
 function loadInsertion(office) {
   const exports = {};
@@ -22,11 +24,11 @@ function loadInsertion(office) {
     exports,
     Office: office,
     require: (name) => {
-      assert.equal(name, "./templates");
-      return templateExports;
+      assert.equal(name, "../domain/content");
+      return content;
     },
   });
-  return exports.insertTemplate;
+  return (template = { bodyHtml: directDebitTemplate.html }) => exports.insertTemplate(template);
 }
 
 function fixture({

@@ -62,6 +62,10 @@ module.exports = async (env, options) => {
       ],
     },
     plugins: [
+      new webpack.DefinePlugin({ __BUILD_MODE__: JSON.stringify(dev ? "development" : "production") }),
+      // Transpiled async control flow can retain an unreachable dynamic import.
+      // Explicitly remove its module so production contains no fixture chunk or source map.
+      ...(!dev ? [new webpack.IgnorePlugin({ resourceRegExp: /^\.\/mock\/runtime$/ })] : []),
       new HtmlWebpackPlugin({
         filename: "taskpane.html",
         template: "./src/taskpane/taskpane.html",
@@ -107,6 +111,15 @@ module.exports = async (env, options) => {
       port: process.env.npm_package_config_dev_server_port || 3000,
     },
   };
+
+  if (dev && env.UI_TESTS) {
+    config.entry["editor-harness"] = "./tests/ui/editor-harness.tsx";
+    config.plugins.push(new HtmlWebpackPlugin({
+      filename: "editor-harness.html",
+      template: "./tests/ui/editor-harness.html",
+      chunks: ["polyfill", "editor-harness"],
+    }));
+  }
 
   return config;
 };
