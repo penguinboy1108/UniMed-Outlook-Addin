@@ -1,6 +1,6 @@
 # Email Templates API contract v1
 
-M1 implements an **in-process development mock** of this contract, not a deployed or authenticated HTTP server. Both future clients will consume the same logical routes under `/api/email-templates`. TypeScript interfaces are in `src/api/contracts.ts`; future Python handlers must preserve the same behavior and be tested against it.
+M1 implements an **in-process development mock**. M2 adds the authenticated HTTP transport and platform Python handlers for these routes under `/api/email-templates`; the hosted repository remains unavailable until M3 and never falls back to fixtures. Both clients share contract version 1. TypeScript interfaces are in `src/api/contracts.ts`; the reproducibly exported Python schema is checked in as [OpenAPI v1](email-templates-v1.openapi.json). No endpoint is deployed by this source change.
 
 ## Identity and policy
 
@@ -8,7 +8,7 @@ M1 implements an **in-process development mock** of this contract, not a deploye
 
 Every mock API call resolves the current identity and membership again from the protected fixture data. Browser-returned role objects never authorise a mutation. Only own-team Leader/Editor or application Global Admin can create, edit, archive, restore or view history. Members receive published templates only. No business operation accepts a mailbox address as identity, arbitrary site URL, list ID or group ID.
 
-Development providers use synthetic fixture memberships, **not real Entra access enforcement**. The production runtime exposes no mock identity, data or role selection; it reports service/authentication configuration missing until M2.
+Development providers use synthetic fixture memberships, **not real Entra access enforcement**. Connected requests require the approved API audience/scope/client and authoritative directory checks; see [M2 authentication](m2-authentication.md). Production exposes no mock identity/data/role selection. G1 real-tenant acceptance is pending DEV approval.
 
 ## M1 methods and future HTTP mapping
 
