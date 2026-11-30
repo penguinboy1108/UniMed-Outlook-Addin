@@ -1,4 +1,4 @@
-import { directDebitTemplate } from "./templates";
+import { sanitizeHtml, textFromHtml } from "../domain/content";
 
 /* global Office */
 
@@ -6,7 +6,7 @@ function officeError(operation: string, error: Office.Error): Error {
   return new Error(`${operation}: ${error.message} (code ${error.code}). Please try again.`);
 }
 
-export function insertTemplate(): Promise<void> {
+export function insertTemplate(template: { bodyHtml: string }): Promise<void> {
   return new Promise((resolve, reject) => {
     if (typeof Office === "undefined") {
       reject(
@@ -44,11 +44,14 @@ export function insertTemplate(): Promise<void> {
         return;
       }
 
-      const content =
-        coercionType === Office.CoercionType.Html
-          ? directDebitTemplate.html
-          : directDebitTemplate.text;
       try {
+        const html = sanitizeHtml(template.bodyHtml);
+        const text = textFromHtml(html);
+        if (!text) throw new Error("This template has no insertable content.");
+        const content =
+          coercionType === Office.CoercionType.Html
+            ? html
+            : text.replace(/\n/g, "\r\n") + "\r\n\r\n";
         // Insert at the cursor (or replace the selection); never rewrite the entire body.
         body.setSelectedDataAsync(content, { coercionType }, (insertResult) => {
           if (insertResult.status === Office.AsyncResultStatus.Failed) {

@@ -13,7 +13,7 @@
     "sourceMap": true,
     "target": "es6",
     "lib": [
-      "es7",
+      "es2019",
       "dom"
     ],
   },

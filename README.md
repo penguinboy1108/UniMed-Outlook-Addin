@@ -1,97 +1,84 @@
-# UniMed Templates — Outlook proof of concept
+# UniMed Templates
 
-This standalone React/TypeScript Office.js add-in inserts one bundled email response template into the current message in compose mode. It reuses the existing Yeoman project and XML manifest. Internal Apps Platform is not needed for this PoC.
+One Outlook add-in for organisation-wide response template libraries. The existing React/TypeScript Office.js project and XML manifest are retained.
 
-## Run locally
+**Current stage: M1 development review.** Search and authoring use explicitly labelled synthetic data and in-memory providers. Real authentication, shared storage and the Management App start in later milestones after review. A production build intentionally reports the service is not configured; it cannot enable demo identities or providers.
 
-From `C:\Repos\UniMed-Outlook-Addin`, run:
+The approved direction and delivery gates are in [ARCHITECTURE.md](ARCHITECTURE.md) and [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Actual platform findings are in [docs/discovery.md](docs/discovery.md); the shared API behavior is in [docs/api-contract.md](docs/api-contract.md).
+
+## Start locally
+
+Use Node.js 24 LTS and the existing trusted Office add-in HTTPS certificate. From `C:\Repos\UniMed-Outlook-Addin`:
 
 ```powershell
+npm ci
 npm run dev-server
 ```
 
-Keep this terminal open. The existing trusted HTTPS development certificate is used at `https://localhost:3000/taskpane.html`. Opening that page in a browser can preview the interface; inserting a template requires Outlook.
+Keep the terminal open and open **UniMed Templates** from a reply in Outlook. The task pane uses `https://localhost:3000/taskpane.html`. It can also preview the library in a browser; inserting requires an Outlook compose item.
 
-Continue using `npm run dev-server`. Do not use `npm start`, the automatic Office debugging commands, or the generated VS Code Outlook debug launch configuration for this PoC; those can attempt to change debugger registry settings.
+Continue using `npm run dev-server`, manual sideloading and the XML manifest. Do not use `npm start`, automatic Office debugging or the generated VS Code Outlook debugger for this workflow; those may attempt debugger registry changes.
 
-The production build also retains localhost URLs by default. `ADDIN_BASE_URL` is an optional build-time override for a future hosted HTTPS location; no hosting has been provisioned. Use the root `manifest.xml` for local sideloading. The generated `manifest.json` is not used by this implementation.
+## Try M1
 
-## Reinstall the manifest manually
+1. Start with **All Teams**. Type into **Team** to filter the available team choices; selecting one combines with the independent **Search templates** box.
+2. Search a title, optional subject, body, category or keyword. For a body-only example, choose Claims and search `reimbursement`.
+3. Select a result, review it and choose **Insert Template**. Existing selected text is replaced. With no selection, the surrounding reply, signature and conversation are preserved by the selection-insertion API. Outlook may insert at the top when body focus is lost.
+4. With an editable team, choose **New template** or **Edit template**. Under All Teams, creation requires an explicit editable team. Use the formatting controls or paste basic rich text, preview and save. Subject is metadata for search and is never applied to your reply.
+5. **Archive** asks for confirmation; find the template under **Archived templates** and use **Restore template** to publish it again. Members cannot browse archives or use write controls.
 
-The add-in keeps its original ID, `448a2e1c-23c7-4865-8865-c410c5bdabd2`, and its manifest version is now `1.0.0.1`. Reinstall after changing the manifest so Outlook reloads its name and ribbon commands.
+The **Demo persona** selector is development-only and does not represent your signed-in identity or actual permissions:
 
-1. Start the development server using the command above.
-2. While signed in to your own primary mailbox, open [the Outlook add-in sideload dialog](https://aka.ms/olksideload). Classic Outlook also provides **File > Info > Manage Add-ins**.
-3. Under **My add-ins > Custom add-ins**, remove the previous development add-in with this ID, which may still appear as **UniMed-Outlook-Addin**. Remove only that development add-in.
-4. Choose **Add a custom add-in > Add from File**, and select `C:\Repos\UniMed-Outlook-Addin\manifest.xml`. Accept the installation prompt if your organisation permits custom add-ins.
-5. Close existing reply windows and restart Classic Outlook if the old command remains. Microsoft notes that manually sideloaded add-ins can take up to 24 hours to appear in Classic Outlook.
-6. Open an email and choose **Reply**. On the compose ribbon, open **UniMed Templates**. Depending on ribbon layout, it may appear under **Apps** or an overflow menu. The read-only message view has no template command.
-
-These steps follow [Microsoft's manual sideload instructions](https://learn.microsoft.com/en-us/office/dev/add-ins/outlook/sideload-outlook-add-ins-for-testing). They do not require registry changes.
-
-## Insertion behavior
-
-- Place the cursor in the reply body, then click **Insert Template** in the task pane.
-- The add-in calls `body.getTypeAsync`, then `body.setSelectedDataAsync` with the matching HTML or text coercion type. HTML preserves the emphasized wording; plain text has paragraph breaks and no HTML tags.
-- With no selection, insertion preserves the surrounding body, signature, and quoted conversation. If Outlook has no active body cursor, its API inserts at the top. Selected text is intentionally replaced.
-- The button is disabled while insertion is pending. Success appears only after Office confirms completion. Format detection and insertion errors appear in the task pane with the Office error code when available; retry is manual.
-- Only the current compose item's body is modified. There is no sending, mailbox enumeration, authentication, Graph, Azure, SharePoint, or Internal Apps Platform integration.
-
-See [Microsoft's body insertion guidance](https://learn.microsoft.com/en-us/office/dev/add-ins/outlook/insert-data-in-the-body) for cursor and selection behavior.
-
-## Classic Outlook and shared mailbox requirements
-
-The manifest uses only `ReadWriteItem`. The Mailbox 1.3 command configuration provides a fallback for older command-capable clients. A nested VersionOverrides 1.1 configuration requires Mailbox 1.8 and sets `SupportsSharedFolders` to `true`; this does not grant extra mailbox permissions.
-
-For shared mailbox validation, use Classic Outlook for Windows **Version 2304 (Build 16327.20248) or later**, with Mailbox 1.13 support. Shared folder/delegate support starts at Mailbox 1.8. Client and Exchange server support must both be checked against [Microsoft's shared mailbox requirements](https://learn.microsoft.com/en-us/office/dev/add-ins/outlook/delegate-access).
-
-Install the add-in in each tester's **primary mailbox**, then reply from a shared mailbox they already have permission to use. Use the existing automapped or manually added shared mailbox in their Outlook profile. Do not sign directly into the shared mailbox with its password. This PoC needs no shared-property lookup or additional mailbox permissions.
-
-## Manual acceptance checklist
-
-Use a test draft containing a distinctive existing sentence, a signature, and quoted original correspondence. Leave the drafts unsent. Run the following in both the primary mailbox and a shared mailbox, including inline and popped-out replies where available.
-
-| Check | Expected result |
+| Persona | Synthetic role |
 | --- | --- |
-| HTML reply, no selection | Template is inserted; emphasized wording is bold. Existing sentence, signature, and original thread remain. |
-| Plain-text reply, no selection | Readable template with paragraph breaks; no literal HTML or Markdown. Existing content remains. |
-| Cursor between existing paragraphs | Template is inserted at Outlook's retained cursor position. If Outlook loses body focus, check its documented top-of-body fallback. |
-| Select a disposable phrase | Only that selection is replaced. Surrounding content remains. |
-| No body cursor established | Template appears at the top; signature and original conversation remain below. |
-| Shared mailbox reply | Command opens, insertion succeeds, the existing From address remains unchanged, and no sign-in is requested. |
-| Rapid double click | Only one insertion occurs while the operation is pending. |
-| Office reports a failure | An error appears instead of success; the button becomes available for manual retry. Mocked failures are covered by the automated tests. |
+| Demo multi-team user (default) | Account Care Leader, Claims Editor, Membership Member |
+| Demo global admin | All active demo teams |
+| Demo editor | Account Care Editor, Claims Member |
+| Demo member | Account Care Member |
+| Demo no-access user | No active teams |
 
-Record the Outlook version/build, Exchange environment, primary/shared mailbox, inline/pop-out mode, HTML/text format, and pass/fail for each case. Automated checks do not establish acceptance in a real Classic Outlook or shared mailbox session.
+All people use `example.invalid` addresses. The Direct Debit wording is a template fixture, not customer correspondence. Changes remain in this task pane's memory and reset when it reloads; different Outlook panes do not yet share changes. Switching persona clears the previous user's visible library and draft. No browser persistent storage is used for templates or identity.
 
-## Validation
+## Manifest and manual Outlook acceptance
+
+M1 makes no manifest changes. The retained ID is `448a2e1c-23c7-4865-8865-c410c5bdabd2`, version `1.0.0.1`, permission `ReadWriteItem`. If the working manifest is already installed, restart the development server and reopen the pane. If a future manifest change requires reinstalling:
+
+1. In your primary mailbox, open [the sideload dialog](https://aka.ms/olksideload), or Classic Outlook **File > Info > Manage Add-ins**.
+2. Under **My add-ins > Custom add-ins**, remove only this old development add-in.
+3. Use **Add a custom add-in > Add from File**, selecting `C:\Repos\UniMed-Outlook-Addin\manifest.xml`. The generated `manifest.json` is not used.
+4. Restart Outlook if the previous command remains. [Microsoft notes](https://learn.microsoft.com/en-us/office/dev/add-ins/outlook/sideload-outlook-add-ins-for-testing) that manually sideloaded add-ins can take up to 24 hours to appear in Classic Outlook.
+
+The owner has confirmed the previous PoC's personal-mailbox HTML send-to-self test, including bold text and signature. The new M1 UI still needs manual acceptance in the actual Outlook client. Use unsent test replies with distinctive existing text, signature and quoted history. Test HTML and plain text, cursor insertion and selected-text replacement, inline/pop-out replies and existing shared mailbox access. Check that the From address, subject and recipients remain unchanged. Verify Intellimin Activity Notes separately. Browser tests use mocked Office.js and are not proof of real shared mailbox compatibility.
+
+For shared mailbox validation, install in the user's primary mailbox and use a shared mailbox they already have permission to access. Microsoft lists Classic Outlook Version 2304 (Build 16327.20248) or later for shared mailbox support, associated with Mailbox 1.13. See [Microsoft's client/server requirements](https://learn.microsoft.com/en-us/office/dev/add-ins/outlook/delegate-access); no mailbox account promotion or additional mailbox permissions are implemented here.
+
+## Automated checks
 
 ```powershell
 npm run typecheck
 npm test
 npm run lint
 npm run build
-npm run build:dev
+npm run check:production
+npm run build:ui
+npm run test:ui
 npm run validate
 ```
 
-`npm run validate` submits the XML manifest to Microsoft's validation service and requires network access. Production Webpack may report size recommendations for the generator's compatibility polyfills; these are warnings, not compilation failures.
+The browser suite uses a separate loopback-only HTTP server on port 3210, installed Microsoft Edge in headless mode, synthetic fixtures and mocked Office.js. It blocks external requests. It does not run the Office debugger, install certificates, authenticate or send mail. `PLAYWRIGHT_CHANNEL` can select another installed supported channel. `dist-test` is test output and is never used for sideloading. Screenshots for review are in `docs/images`.
 
-The ten automated tests cover HTML/text output, waiting for the insertion callback, format/insertion errors, synchronous exceptions, unsupported formats, and missing or non-message compose contexts. They mock Office.js and never access a mailbox.
+`npm run build` is the production build. `npm run check:production` checks emitted JavaScript and source maps for fixture/provider leakage. Production excludes the mock module even when async transpilation retains a dynamic import. Runtime guards also reject production and non-loopback mock use. Keep this fail-closed behavior until real authentication is implemented in M2.
 
-## Source changes
+`npm run validate` contacts Microsoft's online XML manifest validation service. Webpack's bundle-size recommendations are warnings; any actual compilation/type/test failure must be resolved before review.
 
-| File | Change |
-| --- | --- |
-| `manifest.xml` | UniMed identity, compose-only command, original GUID, version increment, shared-folder support, and fallback command resources. |
-| `src/taskpane/components/App.tsx` | Template preview, insertion button, pending state, and success/error messages. |
-| `src/taskpane/templates.ts` | Bundled template in HTML and plain text. |
-| `src/taskpane/taskpane.ts` | Format detection and insertion with asynchronous error propagation. |
-| `src/taskpane/index.tsx` | UniMed title and consistent provider/title during development refresh. |
-| `src/taskpane/taskpane.html` | UniMed browser title. |
-| `src/commands/commands.ts` | Remove the unused generated sample action. |
-| `src/commands/commands.html` | Remove a stray diff marker before the HTML document. |
-| `webpack.config.js` | Keep PoC build URLs local by default. |
-| `package.json` | Add type-check and test commands; no dependencies added. |
-| `tests/template-insertion.test.cjs` | Behavioral tests using mocked Office callbacks. |
-| `README.md` | Local run, reinstallation, shared mailbox requirements, and acceptance instructions. |
+## Project layout and review
+
+- `src/domain`: UUID models, team role policy, validation and safe HTML/text conversion.
+- `src/api`: v1 contract, provider boundaries, pagination and environment-specific runtime.
+- `src/api/mock`: synthetic registry, identities, memberships, repositories, revision/audit simulation and API-side authorisation.
+- `src/taskpane/components`: team picker, search/results, safe preview and rich-text authoring.
+- `src/taskpane/taskpane.ts`: current-message insertion only.
+- `tests`: contract, security and Office callback tests; `tests/ui`: browser journeys.
+- `docs`: discovery, contract, M1 review evidence and preserved [PoC notes](docs/poc-baseline.md).
+
+M2 will scaffold the management app in an isolated Internal Apps Platform branch, following its Python/FastAPI and per-app infrastructure conventions. Real NAA/API ingress, app-only SharePoint access, directory permissions and Queue/Blob runtime support remain explicit gates. No Azure/Entra/SharePoint resources or grants have been created by M1. Stop after M1 review as required by the implementation plan.

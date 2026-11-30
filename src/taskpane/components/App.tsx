@@ -1,130 +1,96 @@
 import * as React from "react";
-import { useRef, useState } from "react";
-import { Button, makeStyles, tokens } from "@fluentui/react-components";
-import { directDebitTemplate } from "../templates";
-import { insertTemplate } from "../taskpane";
-
-interface AppProps {
-  title: string;
-}
+import { useEffect, useState } from "react";
+import { Button, Field, makeStyles, Spinner, tokens } from "@fluentui/react-components";
+import { ApplicationRuntime } from "../../api/contracts";
+import { createApplicationRuntime } from "../../api/runtime";
+import { errorMessage } from "../../domain/errors";
+import TemplateLibrary from "./TemplateLibrary";
 
 const useStyles = makeStyles({
   root: {
     boxSizing: "border-box",
+    maxWidth: "760px",
     minHeight: "100vh",
-    padding: "24px 20px",
+    padding: "20px 16px",
     color: tokens.colorNeutralForeground1,
-    backgroundColor: tokens.colorNeutralBackground2,
     fontFamily: tokens.fontFamilyBase,
+    margin: "0 auto",
   },
-  title: {
-    margin: "0 0 12px",
-    fontSize: "24px",
-    lineHeight: "32px",
+  title: { margin: "0 0 8px", fontSize: "24px", lineHeight: "32px" },
+  subtitle: { color: tokens.colorNeutralForeground2, margin: "0 0 20px", lineHeight: "22px" },
+  demo: {
+    padding: "12px",
+    marginBottom: "18px",
+    backgroundColor: tokens.colorNeutralBackground3,
+    borderRadius: "6px",
+    fontSize: "12px",
+    lineHeight: "18px",
   },
-  instructions: {
-    margin: "0 0 20px",
-    lineHeight: "22px",
-    color: tokens.colorNeutralForeground2,
-  },
-  template: {
-    padding: "16px",
-    border: `1px solid ${tokens.colorNeutralStroke2}`,
-    borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: tokens.colorNeutralBackground1,
-    marginBottom: "20px",
-  },
-  templateName: {
-    margin: "0 0 16px",
-    fontSize: "18px",
-    lineHeight: "26px",
-  },
-  preview: {
-    fontSize: "14px",
-    lineHeight: "22px",
-    overflowWrap: "break-word",
-    "& p": { margin: "0 0 16px" },
-    "& p:last-child": { marginBottom: "0" },
-  },
-  button: { width: "100%" },
-  status: {
-    margin: "16px 0 0",
-    lineHeight: "22px",
-    overflowWrap: "break-word",
-  },
-  success: { color: tokens.colorStatusSuccessForeground1 },
-  error: { color: tokens.colorStatusDangerForeground1 },
+  select: { minHeight: "34px", width: "100%", padding: "4px", boxSizing: "border-box" },
+  error: { color: tokens.colorStatusDangerForeground1, overflowWrap: "anywhere" },
 });
 
-const App: React.FC<AppProps> = ({ title }) => {
+export default function App({ title }: { title: string }) {
   const styles = useStyles();
-  const inserting = useRef(false);
-  const [isInserting, setIsInserting] = useState(false);
-  const [status, setStatus] = useState<{ kind: "success" | "error"; message: string } | null>(null);
+  const [runtime, setRuntime] = useState<ApplicationRuntime | null>(null);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [session, setSession] = useState(0);
 
-  const handleInsert = async () => {
-    if (inserting.current) return;
-    inserting.current = true;
-    setIsInserting(true);
-    setStatus(null);
-
-    try {
-      await insertTemplate();
-      setStatus({
-        kind: "success",
-        message: "Template inserted. Review your reply before sending.",
+  useEffect(() => {
+    let active = true;
+    setError("");
+    setRuntime(null);
+    createApplicationRuntime()
+      .then((value) => {
+        if (active) setRuntime(value);
+      })
+      .catch((error) => {
+        if (active) setError(errorMessage(error));
       });
-    } catch (error) {
-      setStatus({
-        kind: "error",
-        message:
-          error instanceof Error
-            ? error.message
-            : "Could not insert the template. Please try again.",
-      });
-    } finally {
-      inserting.current = false;
-      setIsInserting(false);
-    }
-  };
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
 
   return (
     <main className={styles.root}>
       <h1 className={styles.title}>{title}</h1>
-      <p className={styles.instructions}>
-        Open a reply and place the cursor where you want the template. Selected text will be
-        replaced. If Outlook has no active body cursor, the template is inserted at the top.
-      </p>
-      <article className={styles.template} aria-labelledby="template-name">
-        <h2 id="template-name" className={styles.templateName}>
-          {directDebitTemplate.name}
-        </h2>
-        {/* Only the bundled, hardcoded template is rendered as HTML. */}
-        <div
-          className={styles.preview}
-          dangerouslySetInnerHTML={{ __html: directDebitTemplate.html }}
-        />
-      </article>
-      <Button
-        className={styles.button}
-        appearance="primary"
-        size="large"
-        disabled={isInserting}
-        aria-busy={isInserting}
-        onClick={handleInsert}
-      >
-        {isInserting ? "Inserting…" : "Insert Template"}
-      </Button>
-      {status && (
-        <p
-          className={`${styles.status} ${status.kind === "error" ? styles.error : styles.success}`}
-          role={status.kind === "error" ? "alert" : "status"}
-        >
-          {status.message}
-        </p>
+      <p className={styles.subtitle}>Find a response. Make it your own.</p>
+      {!runtime && !error && <Spinner size="small" label="Opening template library…" />}
+      {error && (
+        <div role="alert" className={styles.error}>
+          <p>{error}</p>
+          <Button onClick={() => setAttempt((value) => value + 1)}>Try again</Button>
+        </div>
       )}
+      {runtime?.development && (
+        <aside className={styles.demo} aria-label="Development demo">
+          <strong>Development demo · synthetic data</strong>
+          <p>
+            Sample teams, people and templates, including the Direct Debit wording. Changes stay in
+            this pane and reset when it reloads.
+          </p>
+          <Field label="Demo persona">
+            <select
+              className={styles.select}
+              aria-label="Demo persona"
+              value={runtime.development.selectedPersona}
+              onChange={(event) => {
+                runtime.development.selectPersona(event.target.value);
+                setSession((value) => value + 1);
+              }}
+            >
+              {runtime.development.personas.map((persona) => (
+                <option key={persona.id} value={persona.id}>
+                  {persona.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </aside>
+      )}
+      {runtime && <TemplateLibrary key={session} runtime={runtime} />}
     </main>
   );
-};
-
-export default App;
+}

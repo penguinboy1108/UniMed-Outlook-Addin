@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "repository": {
     "type": "git",
-    "url": "https://github.com/OfficeDev/Office-Addin-TaskPane-React.git"
+    "url": "https://github.com/penguinboy1108/UniMed-Outlook-Addin.git"
   },
   "license": "MIT",
   "config": {
@@ -17,6 +17,9 @@
     "dev-server": "webpack serve --mode development",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.cjs",
+    "build:ui": "webpack --mode development --env UI_TESTS=1 --output-path dist-test",
+    "test:ui": "playwright test",
+    "check:production": "node scripts/check-production.cjs",
     "lint": "office-addin-lint check",
     "lint:fix": "office-addin-lint fix",
     "prettier": "office-addin-lint prettier",
@@ -31,6 +34,7 @@
     "@fluentui/react-components": "^9.55.1",
     "@fluentui/react-icons": "^2.0.264",
     "core-js": "^3.36.0",
+    "dompurify": "^3.5.0",
     "es6-promise": "^4.2.8",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
@@ -40,6 +44,7 @@
     "@babel/core": "^8.0.1",
     "@babel/preset-env": "^8.0.2",
     "@babel/preset-typescript": "^8.0.1",
+    "@playwright/test": "^1.65.1",
     "@types/office-js": "^1.0.377",
     "@types/office-runtime": "^1.0.35",
     "@types/react": "^18.2.64",
@@ -53,6 +58,7 @@
     "file-loader": "^6.2.0",
     "html-loader": "^5.0.0",
     "html-webpack-plugin": "^5.6.0",
+    "jsdom": "^31.0.1",
     "less": "^4.2.0",
     "less-loader": "^12.2.0",
     "office-addin-cli": "^2.0.10",
