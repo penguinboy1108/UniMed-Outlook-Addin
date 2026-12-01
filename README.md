@@ -2,7 +2,9 @@
 
 One Outlook add-in for organisation-wide response template libraries. The existing React/TypeScript Office.js project and XML manifest are retained.
 
-**Current stage: M1 development review.** Search and authoring use explicitly labelled synthetic data and in-memory providers. Real authentication, shared storage and the Management App start in later milestones after review. A production build intentionally reports the service is not configured; it cannot enable demo identities or providers.
+**Current stage: M2 source review; real-tenant G1 acceptance pending approval.** M1's synthetic local demo remains available. M2 adds MSAL/NAA with an optional secure Office Dialog fallback, an authenticated HTTP client and an isolated platform management app/API. Production requires approved connected configuration and cannot enable demo identities/providers. Shared template storage and team provisioning follow in M3/M4.
+
+See [M2 authentication and manual testing](docs/m2-authentication.md), [DEV resource/permission approval checklist](docs/m2-dev-approval.md) and [M2 verification](docs/m2-review.md). No cloud resources, grants or deployments were performed.
 
 The approved direction and delivery gates are in [ARCHITECTURE.md](ARCHITECTURE.md) and [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Actual platform findings are in [docs/discovery.md](docs/discovery.md); the shared API behavior is in [docs/api-contract.md](docs/api-contract.md).
 
@@ -67,7 +69,7 @@ npm run validate
 
 The browser suite uses a separate loopback-only HTTP server on port 3210, installed Microsoft Edge in headless mode, synthetic fixtures and mocked Office.js. It blocks external requests. It does not run the Office debugger, install certificates, authenticate or send mail. `PLAYWRIGHT_CHANNEL` can select another installed supported channel. `dist-test` is test output and is never used for sideloading. Screenshots for review are in `docs/images`.
 
-`npm run build` is the production build. `npm run check:production` checks emitted JavaScript and source maps for fixture/provider leakage. Production excludes the mock module even when async transpilation retains a dynamic import. Runtime guards also reject production and non-loopback mock use. Keep this fail-closed behavior until real authentication is implemented in M2.
+`npm run build` is the production build. `npm run check:production` checks emitted JavaScript and source maps for fixture/provider leakage. Production excludes the mock module even when async transpilation retains a dynamic import. Runtime guards also reject production and non-loopback mock use. Connected mode uses the configuration in the M2 guide and fails closed when incomplete.
 
 `npm run validate` contacts Microsoft's online XML manifest validation service. Webpack's bundle-size recommendations are warnings; any actual compilation/type/test failure must be resolved before review.
 
@@ -81,4 +83,4 @@ The browser suite uses a separate loopback-only HTTP server on port 3210, instal
 - `tests`: contract, security and Office callback tests; `tests/ui`: browser journeys.
 - `docs`: discovery, contract, M1 review evidence and preserved [PoC notes](docs/poc-baseline.md).
 
-M2 will scaffold the management app in an isolated Internal Apps Platform branch, following its Python/FastAPI and per-app infrastructure conventions. Real NAA/API ingress, app-only SharePoint access, directory permissions and Queue/Blob runtime support remain explicit gates. No Azure/Entra/SharePoint resources or grants have been created by M1. Stop after M1 review as required by the implementation plan.
+M2's management app is in `apps/email-templates/` on the isolated platform branch `codex/email-templates-m2`, following the existing Python/FastAPI, same-origin frontend and per-app Function App conventions. Its source review and this add-in review form one change. Real NAA/Easy Auth acceptance requires DEV approval; app-only SharePoint, business Queue/Blob and provisioning remain later gates. The platform's active checkout and other apps are untouched.

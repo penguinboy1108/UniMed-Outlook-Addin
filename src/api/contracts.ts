@@ -76,6 +76,10 @@ export interface AuditProvider {
 
 export interface ApplicationRuntime {
   api: EmailTemplatesApi;
+  authentication?: {
+    signIn(): Promise<void>;
+    subscribe(listener: () => void): () => void;
+  };
   development?: {
     personas: { id: string; label: string }[];
     selectedPersona: string;

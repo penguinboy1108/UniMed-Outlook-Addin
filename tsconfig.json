@@ -12,18 +12,14 @@
     "outDir": "dist",
     "sourceMap": true,
     "target": "es6",
-    "lib": [
-      "es2019",
-      "dom"
-    ],
+    "lib": ["es2019", "dom"]
   },
-  "exclude": [
-    "node_modules"
-  ],
-  "ts-node": { 
+  "include": ["src/**/*", "tests/ui/**/*.tsx"],
+  "exclude": ["node_modules", "artifacts", "dist", "dist-test"],
+  "ts-node": {
     "compilerOptions": {
       "module": "commonjs"
     },
-    "files": true 
+    "files": true
   }
 }

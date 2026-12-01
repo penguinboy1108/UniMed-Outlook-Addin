@@ -30,18 +30,26 @@ const useStyles = makeStyles({
   error: { color: tokens.colorStatusDangerForeground1, overflowWrap: "anywhere" },
 });
 
-export default function App({ title }: { title: string }) {
+export default function App({
+  title,
+  loadRuntime = createApplicationRuntime,
+}: {
+  title: string;
+  loadRuntime?: () => Promise<ApplicationRuntime>;
+}) {
   const styles = useStyles();
   const [runtime, setRuntime] = useState<ApplicationRuntime | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [session, setSession] = useState(0);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authMessage, setAuthMessage] = useState("");
 
   useEffect(() => {
     let active = true;
     setError("");
     setRuntime(null);
-    createApplicationRuntime()
+    loadRuntime()
       .then((value) => {
         if (active) setRuntime(value);
       })
@@ -51,12 +59,45 @@ export default function App({ title }: { title: string }) {
     return () => {
       active = false;
     };
-  }, [attempt]);
+  }, [attempt, loadRuntime]);
+
+  useEffect(
+    () =>
+      runtime?.authentication?.subscribe(() => {
+        setAuthMessage("Your sign-in changed. The previous library and draft were cleared.");
+        setSession((value) => value + 1);
+      }),
+    [runtime]
+  );
 
   return (
     <main className={styles.root}>
       <h1 className={styles.title}>{title}</h1>
       <p className={styles.subtitle}>Find a response. Make it your own.</p>
+      {runtime?.authentication && (
+        <aside className={styles.demo} aria-label="Microsoft sign-in">
+          <p>Connect to your authorised UniMed template libraries.</p>
+          <Button
+            disabled={authBusy}
+            onClick={async () => {
+              if (authBusy) return;
+              setAuthBusy(true);
+              setAuthMessage("");
+              try {
+                await runtime.authentication.signIn();
+                setAuthMessage("Signed in. Retry your action if needed.");
+              } catch (error) {
+                setAuthMessage(errorMessage(error));
+              } finally {
+                setAuthBusy(false);
+              }
+            }}
+          >
+            {authBusy ? "Signing in…" : "Sign in"}
+          </Button>
+          {authMessage && <p role="status">{authMessage}</p>}
+        </aside>
+      )}
       {!runtime && !error && <Spinner size="small" label="Opening template library…" />}
       {error && (
         <div role="alert" className={styles.error}>

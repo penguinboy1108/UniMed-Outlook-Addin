@@ -16,6 +16,25 @@ async function getHttpsOptions() {
 
 module.exports = async (env, options) => {
   const dev = options.mode === "development";
+  const mode = process.env.ADDIN_MODE || (dev ? "demo" : "connected");
+  if (!["demo", "connected"].includes(mode) || (!dev && mode === "demo"))
+    throw new Error("Demo mode is development-only.");
+  const configured = [
+    "ADDIN_TENANT_ID",
+    "ADDIN_CLIENT_ID",
+    "ADDIN_API_BASE_URL",
+    "ADDIN_API_SCOPE",
+  ].some((key) => process.env[key]);
+  const authConfig =
+    mode === "connected" && configured
+      ? {
+          tenantId: process.env.ADDIN_TENANT_ID || "",
+          clientId: process.env.ADDIN_CLIENT_ID || "",
+          apiBaseUrl: process.env.ADDIN_API_BASE_URL || "",
+          scope: process.env.ADDIN_API_SCOPE || "",
+          enableDialogFallback: process.env.ADDIN_DIALOG_FALLBACK === "true",
+        }
+      : null;
   const config = {
     devtool: "source-map",
     entry: {
@@ -62,7 +81,11 @@ module.exports = async (env, options) => {
       ],
     },
     plugins: [
-      new webpack.DefinePlugin({ __BUILD_MODE__: JSON.stringify(dev ? "development" : "production") }),
+      new webpack.DefinePlugin({
+        __BUILD_MODE__: JSON.stringify(dev ? "development" : "production"),
+        __ADDIN_MODE__: JSON.stringify(mode),
+        __ADDIN_CONFIG__: JSON.stringify(authConfig),
+      }),
       // Transpiled async control flow can retain an unreachable dynamic import.
       // Explicitly remove its module so production contains no fixture chunk or source map.
       ...(!dev ? [new webpack.IgnorePlugin({ resourceRegExp: /^\.\/mock\/runtime$/ })] : []),
@@ -95,6 +118,11 @@ module.exports = async (env, options) => {
         template: "./src/commands/commands.html",
         chunks: ["polyfill", "commands"],
       }),
+      new HtmlWebpackPlugin({
+        filename: "dialog-signin.html",
+        template: "./src/auth/dialog-signin.html",
+        chunks: ["polyfill", "dialog-signin"],
+      }),
       new webpack.ProvidePlugin({
         Promise: ["es6-promise", "Promise"],
       }),
@@ -106,19 +134,33 @@ module.exports = async (env, options) => {
       },
       server: {
         type: "https",
-        options: env.WEBPACK_BUILD || options.https !== undefined ? options.https : await getHttpsOptions(),
+        options:
+          env.WEBPACK_BUILD || options.https !== undefined
+            ? options.https
+            : await getHttpsOptions(),
       },
       port: process.env.npm_package_config_dev_server_port || 3000,
     },
   };
+  config.entry["dialog-signin"] = "./src/auth/dialog-signin.ts";
 
   if (dev && env.UI_TESTS) {
+    config.entry["auth-harness"] = "./tests/ui/auth-harness.tsx";
+    config.plugins.push(
+      new HtmlWebpackPlugin({
+        filename: "auth-harness.html",
+        template: "./tests/ui/editor-harness.html",
+        chunks: ["polyfill", "auth-harness"],
+      })
+    );
     config.entry["editor-harness"] = "./tests/ui/editor-harness.tsx";
-    config.plugins.push(new HtmlWebpackPlugin({
-      filename: "editor-harness.html",
-      template: "./tests/ui/editor-harness.html",
-      chunks: ["polyfill", "editor-harness"],
-    }));
+    config.plugins.push(
+      new HtmlWebpackPlugin({
+        filename: "editor-harness.html",
+        template: "./tests/ui/editor-harness.html",
+        chunks: ["polyfill", "editor-harness"],
+      })
+    );
   }
 
   return config;
